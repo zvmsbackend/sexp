@@ -1,0 +1,104 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "sennenki/sexp"
+
+// Values
+pub fn[T : FromSexp] from_sexp(Sexp) -> T raise SexpError
+
+pub fn parse(StringView) -> Sexp raise ParseError
+
+pub fn parse_many(StringView) -> Array[Sexp] raise ParseError
+
+pub fn[T : ToSexp] to_sexp(T) -> Sexp
+
+// Errors
+type ParseError
+pub impl Eq for ParseError
+pub impl Show for ParseError
+
+pub(all) suberror SexpError {
+  SexpError(String, SexpPath)
+}
+pub impl Show for SexpError
+
+// Types and methods
+pub(all) enum Sexp {
+  Symbol(Symbol)
+  String(String)
+  List(Array[Sexp])
+  Int(Int)
+  Double(Double)
+  Bool(Bool)
+  Char(Char)
+}
+pub impl Eq for Sexp
+pub impl Hash for Sexp
+pub impl Show for Sexp
+pub impl FromSexp for Sexp
+pub impl ToSexp for Sexp
+
+type SexpPath
+pub fn SexpPath::add_index(Self, Int) -> Self
+pub fn SexpPath::add_key(Self, Symbol) -> Self
+pub fn SexpPath::add_string_key(Self, String) -> Self
+pub impl Show for SexpPath
+
+type Symbol
+pub fn Symbol::new(String) -> Self
+pub impl Eq for Symbol
+pub impl Hash for Symbol
+pub impl Show for Symbol
+pub impl FromSexp for Symbol
+pub impl ToSexp for Symbol
+
+// Type aliases
+
+// Traits
+pub(open) trait FromSexp {
+  from_sexp(Sexp, SexpPath) -> Self raise SexpError
+  sexp_path_key(Self) -> Symbol? = _
+}
+pub impl FromSexp for Unit
+pub impl FromSexp for Bool
+pub impl FromSexp for Char
+pub impl FromSexp for Int
+pub impl FromSexp for Int64
+pub impl FromSexp for UInt
+pub impl FromSexp for UInt64
+pub impl FromSexp for Float
+pub impl FromSexp for Double
+pub impl FromSexp for String
+pub impl[T : FromSexp] FromSexp for T?
+pub impl[T : FromSexp, E : FromSexp] FromSexp for Result[T, E]
+pub impl[T : FromSexp] FromSexp for FixedArray[T]
+pub impl FromSexp for Bytes
+pub impl[T : FromSexp] FromSexp for Array[T]
+pub impl[T : FromSexp] FromSexp for ArrayView[T]
+pub impl[K : FromSexp + Eq + Hash, V : FromSexp] FromSexp for Map[K, V]
+pub impl[T : FromSexp, U : FromSexp] FromSexp for (T, U)
+pub impl FromSexp for BytesView
+pub impl FromSexp for StringView
+
+pub(open) trait ToSexp {
+  to_sexp(Self) -> Sexp
+}
+pub impl ToSexp for Unit
+pub impl ToSexp for Bool
+pub impl ToSexp for Char
+pub impl ToSexp for Int
+pub impl ToSexp for Int64
+pub impl ToSexp for UInt
+pub impl ToSexp for UInt64
+pub impl ToSexp for Float
+pub impl ToSexp for Double
+pub impl ToSexp for String
+pub impl[T : ToSexp] ToSexp for T?
+pub impl[T : ToSexp, E : ToSexp] ToSexp for Result[T, E]
+pub impl[T : ToSexp] ToSexp for FixedArray[T]
+pub impl ToSexp for Bytes
+pub impl[T : ToSexp] ToSexp for Array[T]
+pub impl[T : ToSexp] ToSexp for ArrayView[T]
+pub impl[K : ToSexp, V : ToSexp] ToSexp for Map[K, V]
+pub impl[T : ToSexp, U : ToSexp] ToSexp for (T, U)
+pub impl ToSexp for BytesView
+pub impl ToSexp for StringView
+
