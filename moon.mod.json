@@ -1,0 +1,11 @@
+{
+  "name": "sennenki/sexp",
+  "version": "0.1.0",
+  "deps": {},
+  "readme": "README.mbt.md",
+  "repository": "https://github.com/sennenki/sexp",
+  "license": "Apache-2.0",
+  "keywords": ["s-expression", "parser", "serialization", "sexp"],
+  "description": "A simple S-expression parser and serializer for MoonBit.",
+  "source": "src"
+}
