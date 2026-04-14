@@ -1,6 +1,10 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "sennenki/sexp"
 
+import {
+  "moonbitlang/core/debug",
+}
+
 // Values
 pub fn[T : FromSexp] from_sexp(Sexp) -> T raise SexpError
 
@@ -11,9 +15,7 @@ pub fn parse_many(StringView) -> Array[Sexp] raise ParseError
 pub fn[T : ToSexp] to_sexp(T) -> Sexp
 
 // Errors
-type ParseError
-pub impl Eq for ParseError
-pub impl Show for ParseError
+type ParseError derive(Eq, @debug.Debug)
 
 pub(all) suberror SexpError {
   SexpError(String, SexpPath)
@@ -29,9 +31,7 @@ pub(all) enum Sexp {
   Double(Double)
   Bool(Bool)
   Char(Char)
-}
-pub impl Eq for Sexp
-pub impl Hash for Sexp
+} derive(Eq, Hash, @debug.Debug)
 pub impl Show for Sexp
 pub impl FromSexp for Sexp
 pub impl ToSexp for Sexp
@@ -42,7 +42,7 @@ pub fn SexpPath::add_key(Self, Symbol) -> Self
 pub fn SexpPath::add_string_key(Self, String) -> Self
 pub impl Show for SexpPath
 
-type Symbol
+type Symbol derive(@debug.Debug)
 pub fn Symbol::new(String) -> Self
 pub impl Eq for Symbol
 pub impl Hash for Symbol

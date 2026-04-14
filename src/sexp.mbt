@@ -55,13 +55,13 @@ fn is_separator(c : Char) -> Bool {
 ///|
 fn Lexer::read_codepoint(self : Lexer, length : Int) -> Result[Char, String] {
   let hex = StringBuilder::new()
-  for i in 0..<length {
+  for _ in 0..<length {
     match self.input_iter.next() {
       Some(h) if h.is_ascii_hexdigit() => hex.write_char(h)
       _ => return Err("Invalid unicode character literal")
     }
   }
-  let codepoint = try! @strconv.parse_int(hex.to_string(), base=16)
+  let codepoint = try! @string.parse_int(hex.to_string(), base=16)
   match codepoint.to_char() {
     Some(c) => {
       self.pos.col += length
@@ -144,7 +144,7 @@ fn Lexer::read_hash(self : Lexer) -> Result[Token, String] {
     ';' => Ok(BlockCommentBegin)
     't' => Ok(Bool(true))
     'f' => Ok(Bool(false))
-    '\\' => self.read_char().map(Char(_))
+    '\\' => self.read_char().map(c => Char(c))
     _ => Err("Invalid token after '#'")
   }
 }
@@ -199,11 +199,11 @@ fn Lexer::read_number(self : Lexer) -> Result[Token, String] {
     return Ok(Symbol(Symbol::new("+")))
   }
   if has_dot || has_exp {
-    Ok(Double(@strconv.parse_double(num_string))) catch {
+    Ok(Double(@string.parse_double(num_string))) catch {
       _ => Err("Invalid double literal")
     }
   } else {
-    Ok(Int(@strconv.parse_int(num_string))) catch {
+    Ok(Int(@string.parse_int(num_string))) catch {
       _ => Err("Invalid integer literal")
     }
   }
@@ -266,7 +266,7 @@ fn Lexer::read_string(self : Lexer) -> Result[Token, String] {
 
 ///|
 fn Lexer::read_comment(self : Lexer) -> Unit {
-  for {
+  for ;; {
     match self.input_iter.next() {
       Some(c) if c != '\n' => continue
       _ => {
@@ -279,42 +279,46 @@ fn Lexer::read_comment(self : Lexer) -> Unit {
 
 ///|
 fn Lexer::tokenize(self : Lexer) -> Iter[Result[Token, ParseError]] {
-  Iter::new(() => for {
-    guard self.input_iter.next() is Some(c) else { break None }
-    if c == '\n' {
-      self.pos.next_line()
-      continue
-    }
-    self.pos.col += 1
-    let res = match c {
-      ';' => {
-        self.read_comment()
+  Iter::new(() => {
+    for ;; {
+      guard self.input_iter.next() is Some(c) else { break None }
+      if c == '\n' {
+        self.pos.next_line()
         continue
       }
-      '#' => self.read_hash()
-      '(' => Ok(OpenParen)
-      ')' => Ok(CloseParen)
-      '"' => self.read_string()
-      _ if c.is_whitespace() => continue
-      _ if c.is_ascii_digit() || c == '-' || c == '+' => {
-        self.input_iter.revert(c)
-        self.pos.col -= 1
-        self.read_number()
+      self.pos.col += 1
+      let res = match c {
+        ';' => {
+          self.read_comment()
+          continue
+        }
+        '#' => self.read_hash()
+        '(' => Ok(OpenParen)
+        ')' => Ok(CloseParen)
+        '"' => self.read_string()
+        _ if c.is_whitespace() => continue
+        _ if c.is_ascii_digit() || c == '-' || c == '+' => {
+          self.input_iter.revert(c)
+          self.pos.col -= 1
+          self.read_number()
+        }
+        _ => {
+          self.input_iter.revert(c)
+          self.pos.col -= 1
+          Ok(Symbol(Symbol::new(self.read_indent())))
+        }
       }
-      _ => {
-        self.input_iter.revert(c)
-        self.pos.col -= 1
-        Ok(Symbol(Symbol::new(self.read_indent())))
+      match res {
+        Ok(token) => break Some(Ok(token))
+        Err(e) =>
+          break Some(
+            Err(
+              ParseError(
+                "\{e} at line \{self.pos.line}, column \{self.pos.col}",
+              ),
+            ),
+          )
       }
-    }
-    match res {
-      Ok(token) => break Some(Ok(token))
-      Err(e) =>
-        break Some(
-          Err(
-            ParseError("\{e} at line \{self.pos.line}, column \{self.pos.col}"),
-          ),
-        )
     }
   })
 }
@@ -344,7 +348,7 @@ fn parse_aux(
     }
     OpenParen => {
       let elements = []
-      for {
+      for ;; {
         if input_iter.peek() is Some(Ok(CloseParen)) {
           input_iter.next() |> ignore
           break List(elements)
@@ -376,7 +380,7 @@ pub fn parse_many(input : StringView) -> Array[Sexp] raise ParseError {
   let lexer = Lexer::new(input)
   let input_iter = RevertableIter::new(lexer.tokenize())
   let sexps = []
-  for {
+  for ;; {
     if input_iter.is_empty() {
       break sexps
     }
@@ -404,7 +408,7 @@ pub impl Show for Sexp with output(self, logger) {
     Bool(b) => logger.write_string(if b { "#t" } else { "#f" })
     Char(c) =>
       // Scheme-like character representation
-      logger..write_string("#\\")..write_char(c)
+      logger..write_string("#\\").write_char(c)
   }
 }
 
@@ -435,15 +439,15 @@ pub impl Show for SexpPath with output(self, logger) {
       logger
       ..write_string("[")
       ..write_string(index.to_string())
-      ..write_string("]")
+      .write_string("]")
     Key(parent, key) =>
-      logger..write_object(parent)..write_string(".")..write_object(key)
+      logger..write_object(parent)..write_string(".").write_object(key)
     Index(parent, index) =>
       logger
       ..write_object(parent)
       ..write_string("[")
       ..write_string(index.to_string())
-      ..write_string("]")
+      .write_string("]")
   }
 }
 
@@ -461,7 +465,7 @@ pub impl Show for SexpError with output(self, logger) {
   ..write_string("SexpError at ")
   ..write_object(path)
   ..write_string(": ")
-  ..write_string(msg)
+  .write_string(msg)
 }
 
 ///|

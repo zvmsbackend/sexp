@@ -29,10 +29,13 @@ pub impl ToSexp for UInt with to_sexp(self) {
 ///|
 pub impl FromSexp for UInt with from_sexp(sexp, path) {
   guard sexp is String(str) else {
-    raise SexpError("UInt::from_sexp: Expected number in string representation", path)
+    raise SexpError(
+      "UInt::from_sexp: Expected number in string representation", path,
+    )
   }
-  @strconv.parse_uint(str) catch {
-    error => raise SexpError("UInt::from_sexp: UInt parsing failure \{error}", path)
+  @string.parse_uint(str) catch {
+    error =>
+      raise SexpError("UInt::from_sexp: UInt parsing failure \{error}", path)
   }
 }
 
@@ -44,10 +47,13 @@ pub impl ToSexp for Int64 with to_sexp(self) {
 ///|
 pub impl FromSexp for Int64 with from_sexp(sexp, path) {
   guard sexp is String(str) else {
-    raise SexpError("Int64::from_sexp: Expected number in string representation", path)
+    raise SexpError(
+      "Int64::from_sexp: Expected number in string representation", path,
+    )
   }
-  @strconv.parse_int64(str) catch {
-    error => raise SexpError("Int64::from_sexp: Int64 parsing failure \{error}", path)
+  @string.parse_int64(str) catch {
+    error =>
+      raise SexpError("Int64::from_sexp: Int64 parsing failure \{error}", path)
   }
 }
 
@@ -59,10 +65,16 @@ pub impl ToSexp for UInt64 with to_sexp(self) {
 ///|
 pub impl FromSexp for UInt64 with from_sexp(sexp, path) {
   guard sexp is String(str) else {
-    raise SexpError("UInt64::from_sexp: Expected number in string representation", path)
+    raise SexpError(
+      "UInt64::from_sexp: Expected number in string representation", path,
+    )
   }
-  @strconv.parse_uint64(str) catch {
-    error => raise SexpError("UInt64::from_sexp: UInt64 parsing failure \{error}", path)
+  @string.parse_uint64(str) catch {
+    error =>
+      raise SexpError(
+        "UInt64::from_sexp: UInt64 parsing failure \{error}",
+        path,
+      )
   }
 }
 
@@ -241,7 +253,8 @@ pub impl[T : FromSexp] FromSexp for T? with from_sexp(sexp, path) {
   match sexp {
     List([]) => None
     List([x]) => Some(T::from_sexp(x, path.add_index(0)))
-    _ => raise SexpError("Option::from_sexp: Expected List of length 0 or 1", path)
+    _ =>
+      raise SexpError("Option::from_sexp: Expected List of length 0 or 1", path)
   }
 }
 
@@ -322,7 +335,7 @@ pub impl ToSexp for BytesView with to_sexp(self) {
     if byte is (' '..='~') && byte != '"' && byte != '\\' {
       sb.write_char(byte.to_char())
     } else {
-      sb..write_string("\\x")..write_string(byte.to_hex())
+      sb..write_string("\\x").write_string(byte.to_hex())
     }
   }
   String(sb.to_string())
@@ -346,22 +359,31 @@ pub impl FromSexp for Bytes with from_sexp(sexp, path) {
     raise SexpError("Bytes::from_sexp: Expected string", path)
   }
   let buffer = @buffer.new(size_hint=a.length())
-  loop a[:] {
-    [] => ()
-    [.. "\\x", '0'..='9' | 'a'..='f' as x, '0'..='9' | 'a'..='f' as y, .. rest] => {
-      let upper = (x.to_int() & 0xF) + (x.to_int() >> 6) * 9
-      let lower = (y.to_int() & 0xF) + (y.to_int() >> 6) * 9
-      buffer.write_byte(((upper << 4) | lower).to_byte())
-      continue rest
-    }
-    [' '..='~' as ch, .. rest] => {
-      guard ch != '\\' && ch != '"' else {
-        raise SexpError("Bytes::from_sexp: Invalid escape sequence", path)
+  for xs = a[:] {
+    match xs {
+      [] => ()
+      [
+        .. "\\x",
+        '0'..='9'
+        | 'a'..='f' as x,
+        '0'..='9'
+        | 'a'..='f' as y,
+        .. rest,
+      ] => {
+        let upper = (x.to_int() & 0xF) + (x.to_int() >> 6) * 9
+        let lower = (y.to_int() & 0xF) + (y.to_int() >> 6) * 9
+        buffer.write_byte(((upper << 4) | lower).to_byte())
+        continue rest
       }
-      buffer.write_byte(ch.to_uint().to_byte())
-      continue rest
+      [' '..='~' as ch, .. rest] => {
+        guard ch != '\\' && ch != '"' else {
+          raise SexpError("Bytes::from_sexp: Invalid escape sequence", path)
+        }
+        buffer.write_byte(ch.to_uint().to_byte())
+        continue rest
+      }
+      _ => raise SexpError("Bytes::from_sexp: Invalid byte sequence", path)
     }
-    _ => raise SexpError("Bytes::from_sexp: Invalid byte sequence", path)
   }
   buffer.to_bytes()
 }

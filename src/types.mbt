@@ -3,7 +3,7 @@
 struct Symbol {
   id : Int
   repr : String
-}
+} derive(Debug)
 
 ///|
 /// Represents an S-expression, which can be an atom (Symbol, String, Int, Double, Bool, Char) or a list of S-expressions.
@@ -15,13 +15,13 @@ pub(all) enum Sexp {
   Double(Double)
   Bool(Bool)
   Char(Char)
-} derive(Eq, Hash)
+} derive(Debug, Eq, Hash)
 
 ///|
 /// Represents an error that occurred during S-expression parsing.
 suberror ParseError {
   ParseError(String)
-} derive(Show, Eq)
+} derive(Debug, Eq)
 
 ///|
 priv enum Token {

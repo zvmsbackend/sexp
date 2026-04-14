@@ -80,7 +80,7 @@ struct TestUser {
   name : String
   age : Int
   scores : Array[Int]
-} derive(Show, Eq)
+} derive(Debug, Eq)
 
 ///|
 impl ToSexp for TestUser with to_sexp(self) {
@@ -141,7 +141,7 @@ test "custom struct roundtrip" {
     content="(user ((name \"Alice\") (age 30) (scores (10 20 30))))",
   )
   let restored : TestUser = from_sexp(sexp)
-  assert_eq(restored, user)
+  @debug.assert_eq(restored, user)
 }
 
 ///|
@@ -166,11 +166,15 @@ test "test specialized FromSexp implementations for Map with Symbol keys" {
   (
     try? from_sexp(List([List([Symbol(Symbol::new("key1")), Int(42)])])) :
     Result[Map[Symbol, String], _])
-  |> inspect(content="Err(SexpError at key1: String::from_sexp: Expected String)")
+  |> inspect(
+    content="Err(SexpError at key1: String::from_sexp: Expected String)",
+  )
   (
     try? from_sexp(List([List([String("key1"), Int(42)])])) :
     Result[Map[String, String], _])
-  |> inspect(content="Err(SexpError at [0][1]: String::from_sexp: Expected String)")
+  |> inspect(
+    content="Err(SexpError at [0][1]: String::from_sexp: Expected String)",
+  )
 }
 
 ///|
@@ -190,7 +194,7 @@ test "lexer coverage" {
 ///|
 test "additional parser errors" {
   // Unexpected )
-  inspect(
+  debug_inspect(
     try? parse(")"),
     content=(
       #|Err(ParseError("Unexpected ')'"))
@@ -198,7 +202,7 @@ test "additional parser errors" {
   )
 
   // Error inside list
-  inspect(
+  debug_inspect(
     try? parse("( 12.34.56 )"),
     content=(
       #|Err(ParseError("Invalid number literal at line 1, column 9"))
@@ -277,7 +281,7 @@ test "primitive and collection types coverage" {
 ///|
 test "extended lexer invalid cases" {
   // Invalid unicode in string
-  inspect(
+  debug_inspect(
     try? parse("\"\\u123z\""),
     content=(
       #|Err(ParseError("Invalid unicode character literal at line 1, column 3"))
@@ -293,7 +297,7 @@ test "extended lexer invalid cases" {
   assert_eq(c_uni, Sexp::Char('A'))
 
   // Char literal invalid at EOF
-  inspect(
+  debug_inspect(
     try? parse("#\\"),
     content=(
       #|Err(ParseError("Invalid character literal at end of input at line 1, column 3"))
@@ -301,7 +305,7 @@ test "extended lexer invalid cases" {
   )
 
   // Hash invalid at EOF
-  inspect(
+  debug_inspect(
     try? parse("#"),
     content=(
       #|Err(ParseError("Invalid token at end of input at line 1, column 2"))
@@ -309,7 +313,7 @@ test "extended lexer invalid cases" {
   )
 
   // Invalid hash token
-  inspect(
+  debug_inspect(
     try? parse("#x"),
     content=(
       #|Err(ParseError("Invalid token after '#' at line 1, column 3"))
@@ -333,7 +337,7 @@ test "extended lexer invalid cases" {
   assert_eq(parse("-1.23E+2"), Sexp::Double(-123.0))
 
   // Coverage: Double exponent
-  inspect(
+  debug_inspect(
     try? parse("1e5e2"),
     content=(
       #|Err(ParseError("Invalid number literal at line 1, column 5"))
@@ -341,7 +345,7 @@ test "extended lexer invalid cases" {
   )
 
   // Coverage: Invalid char in number
-  inspect(
+  debug_inspect(
     try? parse("123z"),
     content=(
       #|Err(ParseError("Invalid number literal at line 1, column 5"))
@@ -438,7 +442,7 @@ test "more lexer escapes" {
   assert_eq(s_esc_nl, String("\n"))
 
   // String: Backslash at EOF
-  inspect(
+  debug_inspect(
     try? parse("\"\\"),
     content=(
       #|Err(ParseError("Unterminated string literal at line 1, column 2"))
@@ -457,7 +461,7 @@ test "more lexer escapes" {
   assert_eq(parse("\"\\\\\""), String("\\"))
 
   // String: Invalid escape
-  inspect(
+  debug_inspect(
     try? parse("\"\\z\""),
     content=(
       #|Err(ParseError("Invalid escape sequence in string literal at line 1, column 3"))
@@ -465,7 +469,7 @@ test "more lexer escapes" {
   )
 
   // Number: invalid multiple dots
-  inspect(
+  debug_inspect(
     try? parse("1.2.3"),
     content=(
       #|Err(ParseError("Invalid number literal at line 1, column 5"))
@@ -474,7 +478,7 @@ test "more lexer escapes" {
 
   // Number: leading minus then dot (might be invalid double)
   // If `-.` is parsed by read_number, it produces string "-." passed to parse_double
-  inspect(
+  debug_inspect(
     try? parse("-."),
     content=(
       #|Err(ParseError("Invalid double literal at line 1, column 3"))
@@ -492,7 +496,7 @@ test "read_char constants" {
   assert_eq(parse("#\\nul"), Char('\u0000'))
   assert_eq(parse("#\\s"), Char('s'))
   assert_eq(parse("#\\\n"), Char('\n'))
-  inspect(
+  debug_inspect(
     try? parse("#\\foo"),
     content=(
       #|Err(ParseError("Invalid character literal at line 1, column 4"))
@@ -573,7 +577,7 @@ test "result" {
 ///|
 test "extended parser errors" {
   // Unexpected EOF
-  inspect(
+  debug_inspect(
     try? parse("(1"),
     content=(
       #|Err(ParseError("Unexpected end of input"))
@@ -636,7 +640,7 @@ test "bytes and bytesview" {
   // Errors
   // \z is rejected by parser, so we can't test from_sexp with it via parse unless we construct Sexp manually
   let err_parser : Result[Sexp, _] = Ok(parse("\"\\z\"")) catch { e => Err(e) }
-  inspect(
+  debug_inspect(
     err_parser,
     content="Err(ParseError(\"Invalid escape sequence in string literal at line 1, column 3\"))",
   )
@@ -645,17 +649,29 @@ test "bytes and bytesview" {
   let err_esc_bs : Result[Bytes, _] = Ok(from_sexp(parse("\"\\\\\""))) catch {
     e => Err(e)
   }
-  inspect(err_esc_bs, content="Err(SexpError at : Bytes::from_sexp: Invalid escape sequence)")
+  inspect(
+    err_esc_bs,
+    content="Err(SexpError at : Bytes::from_sexp: Invalid escape sequence)",
+  )
   let err_esc_quote : Result[Bytes, _] = Ok(from_sexp(parse("\"\\\"\""))) catch {
     e => Err(e)
   }
-  inspect(err_esc_quote, content="Err(SexpError at : Bytes::from_sexp: Invalid escape sequence)")
+  inspect(
+    err_esc_quote,
+    content="Err(SexpError at : Bytes::from_sexp: Invalid escape sequence)",
+  )
   let err_type : Result[Bytes, _] = Ok(from_sexp(Int(1))) catch { e => Err(e) }
-  inspect(err_type, content="Err(SexpError at : Bytes::from_sexp: Expected string)")
+  inspect(
+    err_type,
+    content="Err(SexpError at : Bytes::from_sexp: Expected string)",
+  )
 
   // Invalid byte sequence
   let err_byte : Result[Bytes, _] = Ok(from_sexp(parse("\"\\u0000\""))) catch {
     e => Err(e)
   }
-  inspect(err_byte, content="Err(SexpError at : Bytes::from_sexp: Invalid byte sequence)")
+  inspect(
+    err_byte,
+    content="Err(SexpError at : Bytes::from_sexp: Invalid byte sequence)",
+  )
 }

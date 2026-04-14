@@ -1,6 +1,0 @@
-{
-    "import": [
-        "moonbitlang/core/strconv",
-        "moonbitlang/core/buffer"
-    ]
-}
